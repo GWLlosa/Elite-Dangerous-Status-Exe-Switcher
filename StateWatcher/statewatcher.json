@@ -1,0 +1,19 @@
+{
+  "StatusPath": "C:\\Users\\gwllo\\Saved Games\\Frontier Developments\\Elite Dangerous\\Status.json",
+  "States": [
+    { "Name": "OnFootExterior", "Enabled": true },
+    { "Name": "OnFootStation", "Enabled": true },
+    { "Name": "OnFootHangar", "Enabled": true },
+    { "Name": "OnFoot", "Enabled": true },
+    { "Name": "FsdJump", "Enabled": true },
+    { "Name": "Supercruise", "Enabled": true },
+    { "Name": "FsdCharging", "Enabled": true },
+    { "Name": "Docked", "Enabled": true },
+    { "Name": "Landed", "Enabled": true },
+    { "Name": "InSRV", "Enabled": true },
+    { "Name": "InFighter", "Enabled": true },
+    { "Name": "InShip", "Enabled": true },
+    { "Name": "Unknown", "Enabled": true },
+    { "Name": "MassLocked", "Enabled": false }
+  ]
+}

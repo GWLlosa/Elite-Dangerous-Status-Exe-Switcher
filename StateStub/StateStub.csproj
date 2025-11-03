@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- After publish: copy the published StateStub.exe into the StateWatcher publish folder
+       as named copies for each state (Docked.exe, Supercruise.exe, etc.). This lets the
+       watcher find and start per-state executables without requiring manual copying.
+
+       NOTE: This target assumes you publish with a RuntimeIdentifier (for example
+       -r win-x64) so the StateWatcher publish path includes the RID segment. If you
+       publish without an RID, adjust the destination path accordingly.
+  -->
+  <Target Name="CopyNamedStubs" AfterTargets="Publish">
+    <PropertyGroup>
+      <!-- Path to the StateWatcher publish folder (relative to this project) -->
+      <StateWatcherPublishDir>$(MSBuildProjectDirectory)\..\StateWatcher\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\publish\</StateWatcherPublishDir>
+
+      <!-- Determine the actual published file (prefer .exe, then .dll). -->
+      <PublishedExe>$(PublishDir)$(AssemblyName).exe</PublishedExe>
+      <PublishedDll>$(PublishDir)$(AssemblyName).dll</PublishedDll>
+      <PublishedStub Condition="Exists('$(PublishedExe)')">$(PublishedExe)</PublishedStub>
+      <PublishedStub Condition=" '$(PublishedStub)'=='' and Exists('$(PublishedDll)') ">$(PublishedDll)</PublishedStub>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <!-- Names must match the state rule names in StateWatcher/Program.cs -->
+      <StateNames Include="OnFootExterior;OnFootStation;OnFootHangar;OnFoot;FsdJump;Supercruise;FsdCharging;MassLocked;Docked;Landed;InSRV;InFighter;InShip;Unknown" />
+    </ItemGroup>
+
+    <Message Text="Copying named state stubs to '$(StateWatcherPublishDir)'" Importance="High" />
+    <MakeDir Directories="$(StateWatcherPublishDir)" Condition="!Exists('$(StateWatcherPublishDir)')" />
+
+    <!-- Perform the copy for each state name. Build a StubCopies item where each entry
+         contains the single published source (same for all) and a different destination
+         path so SourceFiles and DestinationFiles have matching counts. -->
+    <ItemGroup>
+      <StubCopies Include="@(StateNames)" Condition=" '$(PublishedStub)' != '' ">
+        <Source>$(PublishedStub)</Source>
+        <!-- Use .exe extension for destination (StateWatcher expects .exe) -->
+        <Destination>$(StateWatcherPublishDir)%(Identity).exe</Destination>
+      </StubCopies>
+    </ItemGroup>
+
+    <Message Text="Will copy '$(PublishedStub)' to @(StubCopies->'%(Destination)')" Importance="High" Condition=" '$(PublishedStub)' != '' " />
+    <Copy SourceFiles="@(StubCopies->'%(Source)')"
+          DestinationFiles="@(StubCopies->'%(Destination)')"
+          SkipUnchangedFiles="true" Condition="@(StubCopies) != ''" />
+    <Message Text="Published stub not found; skipping named copies." Importance="High" Condition=" '$(PublishedStub)' == '' " />
+  </Target>
+</Project>

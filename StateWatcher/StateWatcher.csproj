@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Include the configuration file in the published output so users can edit it post-deploy -->
+    <None Include="statewatcher.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Ensure the config is also copied into the publish folder(s) on every build so it's easy
+       to find and edit without requiring an explicit publish. This target will create both the
+       RID-specific publish folder and the RID-less publish folder and copy the file.
+  -->
+  <Target Name="CopyConfigToPublish" AfterTargets="Build">
+    <PropertyGroup>
+      <DevPublishDirRid>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\publish\</DevPublishDirRid>
+      <DevPublishDirNoRid>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\publish\</DevPublishDirNoRid>
+      <SourceConfig>$(MSBuildProjectDirectory)\statewatcher.json</SourceConfig>
+    </PropertyGroup>
+
+    <Message Text="Copying statewatcher.json to $(DevPublishDirRid) and $(DevPublishDirNoRid)" Importance="Low" />
+    <MakeDir Directories="$(DevPublishDirRid)" Condition="'$(RuntimeIdentifier)' != '' and !Exists('$(DevPublishDirRid)')" />
+    <MakeDir Directories="$(DevPublishDirNoRid)" Condition="!Exists('$(DevPublishDirNoRid)')" />
+
+    <Copy SourceFiles="$(SourceConfig)" DestinationFiles="$(DevPublishDirRid)statewatcher.json" Condition="'$(RuntimeIdentifier)' != ''" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(SourceConfig)" DestinationFiles="$(DevPublishDirNoRid)statewatcher.json" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
