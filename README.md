@@ -226,9 +226,19 @@ dotnet build
 dotnet publish StateWatcher/StateWatcher.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
 ```
 
-Build output will be in `StateWatcher/bin/Release/net8.0/win-x64/publish/`.
+Build output will be in the per-project publish folder. To produce a single unified publish folder (recommended), use the provided `PublishAll.proj` which publishes StateWatcher and every state stub into a single folder under `artifacts`:
 
-Copy the entire publish directory to your desired installation location, then follow the [Quick Start](#quick-start) instructions.
+```powershell
+dotnet msbuild PublishAll.proj -t:PublishAll -p:Configuration=Release -p:RuntimeIdentifier=win-x64
+```
+
+The unified output folder will be:
+
+```
+artifacts\publish\Release\net8.0-windows\win-x64\publish\
+```
+
+Copy that folder to your desired installation location, then follow the [Quick Start](#quick-start) instructions.
 
 ## Common Use Cases
 
