@@ -14,7 +14,7 @@ This section guides you through submitting a bug report. Following these guideli
 
 **Before Submitting A Bug Report:**
 * Check the documentation for a list of common questions and problems.
-* Ensure the bug was not already reported by searching on GitHub under [Issues](https://github.com/yourusername/EliteStatusStateSwitcher/issues).
+* Ensure the bug was not already reported by searching on GitHub under [Issues](https://github.com/GWLlosa/Elite-Dangerous-Status-Exe-Switcher/issues).
 
 **How Do I Submit A (Good) Bug Report?**
 Bugs are tracked as GitHub issues. Create an issue and provide the following information:
@@ -24,7 +24,7 @@ Bugs are tracked as GitHub issues. Create an issue and provide the following inf
 * Provide specific examples to demonstrate the steps
 * Describe the behavior you observed after following the steps
 * Explain which behavior you expected to see instead and why
-* Include your `config.json` file (with any sensitive information removed)
+* Include your `statewatcher.json` file (with any sensitive file paths removed)
 * Include details about your configuration and environment:
   * Which version of the application are you using?
   * What's the name and version of the OS you're using?

@@ -73,3 +73,6 @@ bld/
 # Application-specific files
 Status.json
 config.json
+
+# Claude Code
+.claude/

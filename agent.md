@@ -6,14 +6,16 @@ This document captures everything necessary to reenter and continue development 
 ---
 
 ## Overview
-- The project automates the activation of specific dummy state processes (`Docked.exe`, `Supercruise.exe`, etc.) depending on the player’s current state in Elite Dangerous. The watcher monitors the game’s live telemetry file (`Status.json`) and ensures only one such state process runs at a time.
--
+The project automates the activation of specific dummy state processes (`Docked.exe`, `Supercruise.exe`, etc.) depending on the player's current state in Elite Dangerous. The watcher monitors the game's live telemetry file (`Status.json`) and ensures only one such state process runs at a time.
+
+This enables Stream Deck's Smart Profiles feature to automatically switch between context-specific button layouts by detecting which marker executable is currently running.
+
 **Components:**
 1. **StateWatcher** — long-running process that monitors the status file, decodes flags, applies a deterministic priority order, and manages state EXEs.
 2. **StateStub** — a lightweight idle process acting as a visible marker for the active state.
 
-**Path monitored:**  
-`C:\Users\gwllo\Saved Games\Frontier Developments\Elite Dangerous\Status.json`
+**Path monitored:**
+`C:\Users\<Username>\Saved Games\Frontier Developments\Elite Dangerous\Status.json` (configurable via `statewatcher.json`)
 
 ---
 
@@ -32,9 +34,11 @@ This document captures everything necessary to reenter and continue development 
 EliteStatusStateSwitcher/
 ├─ StateWatcher/
 │  ├─ Program.cs           → main logic and event handling
+│  ├─ Config.cs            → configuration loading from statewatcher.json
 │  ├─ Models.cs            → flag enums and rule structure
 │  ├─ Debounce.cs          → helper to prevent multiple triggers
 │  ├─ StateWatcher.csproj  → project configuration
+│  ├─ statewatcher.json    → runtime configuration (Status.json path, enabled states)
 │
 └─ StateStub/
    ├─ Program.cs           → idle process stub
@@ -92,7 +96,7 @@ To adjust priority, reorder rules in the array (higher in list = higher priority
 ## Typical Issues
 | Issue | Cause | Fix |
 |-------|-------|-----|
-| Watcher doesn’t respond | Wrong file path | Verify `StatusPath` constant in `Program.cs` |
+| Watcher doesn't respond | Wrong file path | Verify `StatusPath` in `statewatcher.json` |
 | Permission denied on read | Elite overwrote file mid-read | Built-in retry handles it; adjust delay if frequent |
 | Stub processes not found | Missing `<state>.exe` | Ensure all required stubs are in same folder as watcher |
 | Rapid toggling | Conflicting rules | Adjust rule priority or add `FlagsNot` constraints |
@@ -101,11 +105,13 @@ To adjust priority, reorder rules in the array (higher in list = higher priority
 
 ## Extending the Project
 **Possible improvements:**
-- Load rules dynamically from `appsettings.json`.
-- Log state transitions to Windows Event Log or a rolling text log.
-- Turn `StateWatcher` into a Windows Service using `WorkerService` template.
-- Add graceful shutdown via named pipe or event signaling instead of `Kill()`.
-- Cross-platform version for Linux using `inotify` equivalent.
+- ✅ ~~Load rules dynamically from config~~ (Implemented via `statewatcher.json`)
+- Log state transitions to Windows Event Log or a rolling text log
+- Turn `StateWatcher` into a Windows Service using `WorkerService` template
+- Add graceful shutdown via named pipe or event signaling instead of `Kill()`
+- GUI configuration tool for `statewatcher.json` setup
+- Support for composite state rules (e.g., "Hardpoints deployed while in supercruise")
+- Cross-platform version (Linux/macOS using platform-specific file watching)
 
 ---
 
