@@ -1,0 +1,48 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- Allow overriding these via msbuild/dotnet msbuild -p:... -->
+    <Configuration Condition=" '$(Configuration)'=='' ">Release</Configuration>
+    <RuntimeIdentifier Condition=" '$(RuntimeIdentifier)'=='' ">win-x64</RuntimeIdentifier>
+    <PublishSingleFile Condition=" '$(PublishSingleFile)'=='' ">true</PublishSingleFile>
+    <SelfContained Condition=" '$(SelfContained)'=='' ">true</SelfContained>
+    <OutputRoot>$(MSBuildThisFileDirectory)artifacts\publish</OutputRoot>
+    <PublishOutputDir>$(OutputRoot)\$(Configuration)\net8.0-windows\$(RuntimeIdentifier)\publish\</PublishOutputDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- projects to publish into the single folder. Order matters: StateWatcher first so config can be copied if present -->
+    <PublishProjects Include="StateWatcher\StateWatcher.csproj" />
+    <PublishProjects Include="StateStub\States\Docked\Docked.csproj" />
+    <PublishProjects Include="StateStub\States\OnFootExterior\OnFootExterior.csproj" />
+    <PublishProjects Include="StateStub\States\OnFootStation\OnFootStation.csproj" />
+    <PublishProjects Include="StateStub\States\OnFootHangar\OnFootHangar.csproj" />
+    <PublishProjects Include="StateStub\States\OnFoot\OnFoot.csproj" />
+    <PublishProjects Include="StateStub\States\Supercruise\Supercruise.csproj" />
+    <PublishProjects Include="StateStub\States\FsdJump\FsdJump.csproj" />
+    <PublishProjects Include="StateStub\States\FsdCharging\FsdCharging.csproj" />
+    <PublishProjects Include="StateStub\States\MassLocked\MassLocked.csproj" />
+    <PublishProjects Include="StateStub\States\Landed\Landed.csproj" />
+    <PublishProjects Include="StateStub\States\InSRV\InSRV.csproj" />
+    <PublishProjects Include="StateStub\States\InFighter\InFighter.csproj" />
+    <PublishProjects Include="StateStub\States\InShip\InShip.csproj" />
+    <PublishProjects Include="StateStub\States\Unknown\Unknown.csproj" />
+  </ItemGroup>
+
+  <Target Name="PublishAll">
+    <Message Text="Publishing to single folder: $(PublishOutputDir)" Importance="High" />
+    <MakeDir Directories="$(PublishOutputDir)" Condition="!Exists('$(PublishOutputDir)')" />
+
+    <!-- Loop through each project and call dotnet publish to the same output dir -->
+    <ItemGroup>
+      <_PublishToRun Include="@(PublishProjects)" />
+    </ItemGroup>
+
+    <Message Text="Publishing projects: @( _PublishToRun->'%(Identity)')" Importance="Normal" />
+
+    <Exec Command="dotnet publish &quot;%( _PublishToRun.Identity )&quot; -c $(Configuration) -r $(RuntimeIdentifier) --self-contained $(SelfContained) -p:PublishSingleFile=$(PublishSingleFile) -o &quot;$(PublishOutputDir)&quot;" WorkingDirectory="$(MSBuildThisFileDirectory)" ContinueOnError="false">
+      <Output TaskParameter="ExitCode" PropertyName="ExecExitCode" />
+    </Exec>
+
+    <Message Text="PublishAll finished. Artifacts are in: $(PublishOutputDir)" Importance="High" />
+  </Target>
+</Project>

@@ -18,10 +18,22 @@
        -r win-x64) so the StateWatcher publish path includes the RID segment. If you
        publish without an RID, adjust the destination path accordingly.
   -->
-  <Target Name="CopyNamedStubs" AfterTargets="Publish">
+  <PropertyGroup>
+    <!-- Allow inner publishes to skip the named-stub publishing step to avoid recursion. -->
+    <SkipNamedStubPublish Condition=" '$(SkipNamedStubPublish)' == '' ">false</SkipNamedStubPublish>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Names must match the state rule names in StateWatcher/Program.cs -->
+    <StateNames Include="OnFootExterior;OnFootStation;OnFootHangar;OnFoot;FsdJump;Supercruise;FsdCharging;MassLocked;Docked;Landed;InSRV;InFighter;InShip;Unknown" />
+  </ItemGroup>
+
+  <!-- After publish: copy the single published stub into the StateWatcher publish folder as named
+       copies for each state, then patch each copy's VERSIONINFO using the in-repo VersionPatcher. -->
+  <Target Name="CopyAndPatchNamedStubs" AfterTargets="Publish">
     <PropertyGroup>
       <!-- Path to the StateWatcher publish folder (relative to this project) -->
-      <StateWatcherPublishDir>$(MSBuildProjectDirectory)\..\StateWatcher\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\publish\</StateWatcherPublishDir>
+      <StateWatcherPublishDir>$(MSBuildProjectDirectory)\..\StateWatcher\bin\$(Configuration)\net8.0\$(RuntimeIdentifier)\publish\</StateWatcherPublishDir>
 
       <!-- Determine the actual published file (prefer .exe, then .dll). -->
       <PublishedExe>$(PublishDir)$(AssemblyName).exe</PublishedExe>
@@ -38,9 +50,7 @@
     <Message Text="Copying named state stubs to '$(StateWatcherPublishDir)'" Importance="High" />
     <MakeDir Directories="$(StateWatcherPublishDir)" Condition="!Exists('$(StateWatcherPublishDir)')" />
 
-    <!-- Perform the copy for each state name. Build a StubCopies item where each entry
-         contains the single published source (same for all) and a different destination
-         path so SourceFiles and DestinationFiles have matching counts. -->
+    <!-- Copy the single published stub to multiple named targets -->
     <ItemGroup>
       <StubCopies Include="@(StateNames)" Condition=" '$(PublishedStub)' != '' ">
         <Source>$(PublishedStub)</Source>
@@ -53,6 +63,11 @@
     <Copy SourceFiles="@(StubCopies->'%(Source)')"
           DestinationFiles="@(StubCopies->'%(Destination)')"
           SkipUnchangedFiles="true" Condition="@(StubCopies) != ''" />
+
+    <!-- Patch each copied exe's version resource using VersionPatcher -->
+    <Message Text="Patching copied stubs' VERSIONINFO entries..." Importance="High" />
+    <Exec Command='dotnet run --project "$(MSBuildProjectDirectory)\..\Tools\VersionPatcher\VersionPatcher.csproj" -- "%(StubCopies.Destination)" "%(StubCopies.Identity)"' WorkingDirectory="$(MSBuildProjectDirectory)" ContinueOnError="false" />
+
     <Message Text="Published stub not found; skipping named copies." Importance="High" Condition=" '$(PublishedStub)' == '' " />
   </Target>
 </Project>

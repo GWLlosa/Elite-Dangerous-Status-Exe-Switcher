@@ -73,6 +73,9 @@ internal class Program
 
     TryEvaluateAndApply();
 
+        // Kill any existing stub processes from previous runs before we begin.
+        KillAllStubs();
+
         var dir = Path.GetDirectoryName(StatusPath)!;
         var file = Path.GetFileName(StatusPath);
 
@@ -90,9 +93,33 @@ internal class Program
 
         WriteLine("Press Ctrl+C to exit.");
         var quit = new ManualResetEvent(false);
-        Console.CancelKeyPress += (s, e) => { e.Cancel = true; quit.Set(); };
+        Console.CancelKeyPress += (s, e) => { e.Cancel = true; KillAllStubs(); quit.Set(); };
         quit.WaitOne();
         return 0;
+    }
+
+    private static void KillAllStubs()
+    {
+        try
+        {
+            foreach (var exe in AllStateExeNames)
+            {
+                var baseName = Path.GetFileNameWithoutExtension(exe);
+                foreach (var p in Process.GetProcessesByName(baseName))
+                {
+                    try
+                    {
+                        if (!p.HasExited)
+                        {
+                            p.Kill(entireProcessTree: true);
+                            p.WaitForExit(2000);
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
     }
 
     private static void TryEvaluateAndApply()
@@ -214,6 +241,15 @@ internal class Program
 
     private static void ApplyState(string stateName)
     {
+        // Store the current foreground window
+        var prevForeground = Win32.GetForegroundWindow();
+        uint prevThreadId = 0;
+        if (prevForeground != IntPtr.Zero)
+        {
+            prevThreadId = Win32.GetWindowThreadProcessId(prevForeground, out _);
+        }
+
+        // Kill all other state stubs
         foreach (var exe in AllStateExeNames)
         {
             var baseName = Path.GetFileNameWithoutExtension(exe);
@@ -233,6 +269,8 @@ internal class Program
         }
 
         var desiredBase = stateName;
+        Process? newProcess = null;
+
         if (!Process.GetProcessesByName(desiredBase).Any())
         {
             try
@@ -245,11 +283,84 @@ internal class Program
                     UseShellExecute = false,
                     CreateNoWindow = true,
                 };
-                _ = Process.Start(startInfo);
+                newProcess = Process.Start(startInfo);
             }
             catch (Exception ex)
             {
                 Error.WriteLine($"Failed to start {stateName}.exe: {ex.Message}");
+                return;
+            }
+        }
+
+        if (newProcess != null)
+        {
+            // Give the process a moment to create its window; keep trying for a short period.
+            Thread.Sleep(100);
+
+            try
+            {
+                // Wait for the process to become idle if possible, but don't fail on exceptions.
+                try { newProcess.WaitForInputIdle(500); } catch { /* ignore - some processes may not support this */ }
+
+                // Poll for a MainWindowHandle for up to 2 seconds.
+                int waited = 0;
+                while (!newProcess.HasExited && newProcess.MainWindowHandle == IntPtr.Zero && waited < 2000)
+                {
+                    Thread.Sleep(100);
+                    waited += 100;
+                    try { newProcess.Refresh(); } catch { }
+                }
+
+                if (newProcess.HasExited || newProcess.MainWindowHandle == IntPtr.Zero)
+                {
+                    // No window created for this process; skip focus attempt.
+                    Error.WriteLine($"No GUI window found for '{stateName}' (pid {newProcess.Id}); skipping focus.");
+                    return;
+                }
+
+                // We have a window handle; perform the attach/focus dance.
+                var currentThreadId = Win32.GetCurrentThreadId();
+                var newThreadId = Win32.GetWindowThreadProcessId(newProcess.MainWindowHandle, out _);
+
+                bool attachedCurrent = false;
+                bool attachedPrev = false;
+                try
+                {
+                    if (currentThreadId != newThreadId)
+                    {
+                        attachedCurrent = Win32.AttachThreadInput(currentThreadId, newThreadId, true);
+                    }
+                    if (prevThreadId != 0 && prevThreadId != newThreadId)
+                    {
+                        attachedPrev = Win32.AttachThreadInput(prevThreadId, newThreadId, true);
+                    }
+
+                    Win32.ShowWindow(newProcess.MainWindowHandle, Win32.SW_SHOW);
+                    Win32.SetForegroundWindow(newProcess.MainWindowHandle);
+
+                    // Small delay to ensure window gets focus
+                    Thread.Sleep(50);
+
+                    if (prevForeground != IntPtr.Zero)
+                    {
+                        Win32.SetForegroundWindow(prevForeground);
+                    }
+                }
+                finally
+                {
+                    if (attachedCurrent)
+                    {
+                        Win32.AttachThreadInput(currentThreadId, newThreadId, false);
+                    }
+                    if (attachedPrev)
+                    {
+                        Win32.AttachThreadInput(prevThreadId, newThreadId, false);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Error.WriteLine($"Window focus operation failed: {ex.Message}");
             }
         }
     }

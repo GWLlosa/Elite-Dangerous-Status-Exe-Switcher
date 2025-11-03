@@ -29,7 +29,11 @@ void ShowPersistentForegroundWindow()
     {
         var f = new Form();
         f.FormBorderStyle = FormBorderStyle.None;
-        f.ShowInTaskbar = false;
+    // Show in taskbar so the window appears in Alt+Tab and is considered a proper
+    // application window by Windows (helps Stream Deck detect the foreground app).
+    f.ShowInTaskbar = true;
+    // Set a helpful window title (appears in Alt+Tab) based on the process name.
+    try { f.Text = myName; } catch { }
         f.StartPosition = FormStartPosition.Manual;
         f.Size = new Size(24, 24);
         try
